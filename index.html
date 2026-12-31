@@ -1,6 +1,6 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Mecha Fighter / Setor 09</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#100f17"><title>Mecha Fighter / Setor 09</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#100f17;color:#eeeae2;font:14px monospace;user-select:none}
 canvas,#field{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
@@ -17,13 +17,29 @@ button:hover{background:#474455}button:disabled{opacity:.45;cursor:default}
 p{color:#bbb9ca;line-height:1.5}#hud{padding:16px;text-shadow:1px 2px black}
 #pad,#boost{position:absolute;bottom:7%;width:106px;height:106px;border-radius:50%;border:2px solid #ffffff60;background:#12111b88;display:grid;place-items:center}
 #pad{left:6%}#stick{width:44px;height:44px;background:#ddd9;border-radius:50%}#boost{right:6%;border-color:#ff583c}
-@media(max-width:740px) and (orientation:portrait){section{top:41%;width:100%;right:0;max-height:59%;padding:10px}header{top:3%}footer{display:none}button{padding:8px;font-size:11px}}
+body{overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{touch-action:manipulation;min-height:44px}
+.go{position:sticky;bottom:0;box-shadow:0 6px 0 6px #100f17;font-size:clamp(15px,2.4vw,21px)}
+#turn{display:none}
+#pad,#boost{bottom:max(6%,env(safe-area-inset-bottom));width:clamp(94px,28vh,130px);height:clamp(94px,28vh,130px)}
+#pad{left:max(6%,env(safe-area-inset-left))}#boost{right:max(6%,env(safe-area-inset-right))}
+#hud{padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));font-size:clamp(12px,2.5vh,16px)}
+@media(max-height:600px),(pointer:coarse){
+section{right:max(2%,env(safe-area-inset-right));top:3%;max-height:calc(94% - env(safe-area-inset-bottom));width:49%;padding:8px;overscroll-behavior:contain}
+header{left:max(3%,env(safe-area-inset-left))}footer{display:none}
+button{font-size:12px;padding:6px}small{letter-spacing:1px}p{margin:6px 0}body{font-size:12px}
+}
+@media(orientation:portrait){
+#turn{position:fixed;inset:0;display:grid;place-content:center;background:#100f17;text-align:center}
+#turn b{font:italic 900 26px Arial;margin:16px}
+}
 </style>
 <canvas id="screen3"></canvas>
 <div id="base"><header><small>MF / OPERAÇÕES</small><h1>MECHA<br><em>FIGHTER</em></h1></header>
 <footer><small>MF–01 &nbsp; // &nbsp; CARNICEIRO</small><p>WASD ou analógico · Espaço para impulsionar</p></footer>
 <section id="menu"></section></div>
 <div id="field" hidden><div id="hud"></div><div id="pad"><div id="stick"></div></div><button id="boost">BOOST</button></div>
+<div id="turn"><small>MECHA FIGHTER</small><b>GIRE O CELULAR ↻</b>Jogue na horizontal</div>
 <script>
 'use strict'
 const $=id=>document.getElementById(id), canvas=$('screen3'),ctx=canvas.getContext('2d'),menu=$('menu')
@@ -68,7 +84,7 @@ function hangar(){
  const value=save.loot.reduce((a,b)=>a+b,0)
  menu.innerHTML='<small>HANGAR / '+String(save.round).padStart(2,'0')+'</small><span>'+save.cash+' CR</span><p>'+limits(stats())+'</p><b>'+msg+'</b>'+
  (selected<0?'<div class="row">'+worlds.map((w,i)=>'<button onclick="choose('+(i+1)+')" '+(i&&!save.cleared.includes(i)?'disabled':'')+'>'+(save.round===i+1?'▶ ':'')+w.name+(save.cleared.includes(i+1)?' ✓':i&&!save.cleared.includes(i)?' ×':'')+'</button>').join('')+'</div><small>CHEFE / '+worlds[save.round-1].boss+' · EXTRAÇÃO EM 90 s</small>'+gear.map((p,i)=>'<button style="width:100%;margin-top:3px" onclick="selectSlot('+i+')"><span>'+nameOf(p)+'</span>'+slots[i]+'</button>').join('')+
- '<div class="row"><button onclick="sell()" '+(!value?'disabled':'')+'>Vender '+save.loot.length+' partes · '+value+' CR</button></div><p>Caixas de componentes aleatórios · 50 CR</p><div class="row">'+companies.slice(1).map((c,j)=>'<button onclick="buy('+(j+1)+')" '+(save.cash<50?'disabled':'')+'>'+c+'<br>'+(j?'Sistemas':'Armas')+'</button>').join('')+'</div><button class="go" onclick="start()">INICIAR CAÇADA　↗</button>':
+ '<div class="row"><button onclick="sell()" '+(!value?'disabled':'')+'>Vender '+save.loot.length+' partes · '+value+' CR</button></div><p>Caixas de componentes aleatórios · 50 CR</p><div class="row">'+companies.slice(1).map((c,j)=>'<button onclick="buy('+(j+1)+')" '+(save.cash<50?'disabled':'')+'>'+c+'<br>'+(j?'Sistemas':'Armas')+'</button>').join('')+'</div><button class="go" onclick="playWide()">⛶ JOGAR EM TELA CHEIA</button>':
  '<button onclick="selectSlot(-1)">← Voltar</button><h2>'+slots[selected]+'</h2><small>EQUIPADO</small><p>'+nameOf(gear[selected])+'<br>'+info(gear[selected])+'</p><small>ESTOQUE</small>'+
  (bag.map((p,j)=>{if(p.i!==selected)return '';let s=preview(p);return '<p>'+nameOf(p)+'<br>'+info(p)+'<br>'+limits(s)+'</p><button onclick="equip('+j+')" '+(valid(s)?'>Equipar':'disabled>Limite excedido')+'</button>'}).join('')||'<p>Sem peças compatíveis.</p>'))
 }
@@ -140,6 +156,20 @@ function robot(a,walk){
 }
 let boss,world,enemies,drops,shots,blood,hp,time,spawn,cd,hurt,guns,px,pz,aim,walk,dash,dx,dz,kills
 let keys={},joy=[0,0],pointer=null
+async function playWide(){
+ if(innerHeight>=innerWidth||running)return
+ const root=document.documentElement
+ start()
+ try{
+ if(!document.fullscreenElement&&!document.webkitFullscreenElement){
+ const enter=root.requestFullscreen||root.webkitRequestFullscreen
+ if(enter)await enter.call(root)
+ }
+ await globalThis.screen?.orientation?.lock?.('landscape')
+ }catch{
+ // Continue in the landscape viewport if fullscreen or orientation lock is unavailable.
+ }
+}
 function start(){
  world=worlds[save.round-1]
  boss={x:world.x,z:world.z,hp:world.hp,big:true,hit:0,charge:1.2}
@@ -147,7 +177,7 @@ function start(){
  time=spawn=cd=hurt=px=pz=aim=walk=dash=kills=dx=0;dz=1
  hp=stats().hp;running=true;$('base').hidden=true;$('field').hidden=false
 }
-function boost(){if(running&&cd<=0){cd=3;dash=.2}}
+function boost(){if(innerWidth>innerHeight&&running&&cd<=0){cd=3;dash=.2}}
 onkeydown=e=>{keys[e.code]=1;if(e.code==='Space'){e.preventDefault();if(!e.repeat)boost()}}
 onkeyup=e=>keys[e.code]=0
 function release(){pointer=null;joy=[0,0];$('stick').style.transform=''}
@@ -159,8 +189,8 @@ function move(e){
  let r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,l=Math.max(38,hypot(x,z))
  joy=[x/l,z/l];$('stick').style.transform='translate('+joy[0]*38+'px,'+joy[1]*38+'px)'
 }
-pad.onpointerdown=e=>{pointer=e.pointerId;pad.setPointerCapture(pointer);move(e)}
-pad.onpointermove=move;pad.onlostpointercapture=release
+pad.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);move(e)}
+pad.onpointermove=move;pad.onlostpointercapture=pad.onpointercancel=e=>{if(pointer===e.pointerId)release()}
 function tick(dt){
  time+=dt;spawn-=dt;cd-=dt;hurt-=dt
  let x=joy[0]+(+!!keys.KeyD-!!keys.KeyA),z=joy[1]+(+!!keys.KeyS-!!keys.KeyW),l=hypot(x,z)
@@ -293,6 +323,7 @@ function draw(){
 let last=performance.now()
 function frame(now){
  let dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt
+ if(innerWidth<=innerHeight||document.hidden){release();keys={};requestAnimationFrame(frame);return}
  if(running)tick(dt)
  draw();requestAnimationFrame(frame)
 }
